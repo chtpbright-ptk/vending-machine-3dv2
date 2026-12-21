@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vending Machine v2 (3D Model)</title>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #1a1a1f;
+      overflow: hidden;
+    }
+    model-viewer {
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <model-viewer
+    src="vending_machine_v2.glb"
+    alt="Cashless Vending Machine v2"
+    camera-controls
+    touch-action="pan-y"
+    shadow-intensity="1"
+    exposure="1.0"
+    auto-rotate
+    ar>
+  </model-viewer>
+</body>
+</html>
