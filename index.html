@@ -1,35 +1,244 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vending Machine v2 (3D Model)</title>
-  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      background: #1a1a1f;
-      overflow: hidden;
-    }
-    model-viewer {
-      width: 100%;
-      height: 100%;
-    }
-  </style>
-</head>
-<body>
-  <model-viewer
-    src="vending_machine_v2.glb"
-    alt="Cashless Vending Machine v2"
-    camera-controls
-    touch-action="pan-y"
-    shadow-intensity="1"
-    exposure="1.0"
-    auto-rotate
-    ar>
-  </model-viewer>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0d1117" />
+    <title>Vending Machine v2 — Interactive 3D Configurator</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="viewport" aria-label="Interactive 3D Vending Machine v2"></canvas>
+
+    <!-- Top-left brand badge & status feedback -->
+    <header class="hud-brand">
+      <div class="brand-badge">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <div class="brand-text">
+          <h1>Vending Machine v2</h1>
+          <p>Cashless 3×5 · 900 × 850 × 1950 mm</p>
+        </div>
+      </div>
+      <div id="inspect-badge" class="inspect-badge" hidden>
+        <span id="inspect-part-name" class="inspect-name"></span>
+        <span id="inspect-part-cat" class="inspect-cat"></span>
+        <button id="btn-inspect-close" type="button" class="inspect-close" aria-label="Clear selection">&times;</button>
+      </div>
+      <div id="status-pill" class="status-pill" role="status" aria-live="polite" hidden></div>
+    </header>
+
+    <!-- Collapsible floating control panel -->
+    <aside id="control-panel" class="control-panel" aria-label="3D Configurator Controls">
+      <button
+        id="panel-toggle"
+        class="panel-header"
+        type="button"
+        aria-expanded="true"
+        aria-controls="panel-body"
+      >
+        <span class="panel-title">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="18" x2="20" y2="18" />
+            <circle cx="9" cy="6" r="2" fill="currentColor" stroke="none" />
+            <circle cx="15" cy="12" r="2" fill="currentColor" stroke="none" />
+            <circle cx="10" cy="18" r="2" fill="currentColor" stroke="none" />
+          </svg>
+          Controls
+        </span>
+        <span class="panel-chevron" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </span>
+      </button>
+
+      <div id="panel-body" class="panel-body">
+        <!-- 1. Camera Presets -->
+        <section class="panel-section">
+          <h2 class="section-label">Camera Presets</h2>
+          <div class="preset-grid" role="group" aria-label="Camera Presets">
+            <button type="button" class="chip-btn" data-preset="front">Front</button>
+            <button type="button" class="chip-btn" data-preset="inside">Inside</button>
+            <button type="button" class="chip-btn" data-preset="electronics">Electronics</button>
+            <button type="button" class="chip-btn active" data-preset="reset">Reset</button>
+          </div>
+        </section>
+
+        <!-- 2. Door, X-Ray & Exploded View -->
+        <section class="panel-section">
+          <h2 class="section-label">Door, X-Ray &amp; Exploded View</h2>
+          <button id="btn-door-toggle" type="button" class="primary-btn">
+            Open Door (110°)
+          </button>
+          <div class="slider-row">
+            <label for="slider-door-angle">Hinge Angle</label>
+            <span id="door-angle-val" class="mono-readout">0°</span>
+          </div>
+          <input
+            id="slider-door-angle"
+            class="range-slider"
+            type="range"
+            min="0"
+            max="110"
+            step="1"
+            value="0"
+            aria-label="Door hinge angle in degrees"
+          />
+          <div class="slider-row">
+            <label for="slider-explode">Exploded View</label>
+            <span id="explode-val" class="mono-readout">0%</span>
+          </div>
+          <input
+            id="slider-explode"
+            class="range-slider"
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            value="0"
+            aria-label="Exploded view percentage"
+          />
+          <label class="toggle-item compact-top">
+            <input id="chk-xray-cabinet" type="checkbox" />
+            <span class="toggle-label">X-Ray / Ghost Cabinet <small>(18% opacity)</small></span>
+          </label>
+          <label class="toggle-item compact-top">
+            <input id="chk-show-dimensions" type="checkbox" />
+            <span class="toggle-label">Show Dimensions <small>(900×850×1950 mm)</small></span>
+          </label>
+          <label class="toggle-item compact-top">
+            <input id="chk-rear-service" type="checkbox" checked />
+            <span class="toggle-label">Rear Service Panel <small>(uncheck to peek rear bay)</small></span>
+          </label>
+        </section>
+
+        <!-- 3. Simulate Vend -->
+        <section class="panel-section">
+          <h2 class="section-label">Simulate Vend (360° Spin)</h2>
+          <div class="vend-row">
+            <select id="select-coil" class="coil-select" aria-label="Select dispensing coil M01 through M15"></select>
+            <button id="btn-vend" type="button" class="accent-btn">Spin Coil 360°</button>
+            <button id="btn-open-keypad" type="button" class="chip-btn">Open Tablet Keypad</button>
+          </div>
+        </section>
+
+        <!-- 4. Part Visibility -->
+        <section class="panel-section">
+          <div class="section-header-row">
+            <h2 class="section-label">Part Visibility</h2>
+            <button id="btn-show-all" type="button" class="text-link-btn">Show All</button>
+          </div>
+          <div class="toggle-list">
+            <label class="toggle-item">
+              <input id="chk-outer-panels" type="checkbox" checked />
+              <span class="toggle-label">Outer Panels</span>
+            </label>
+            <label class="toggle-item">
+              <input id="chk-front-door" type="checkbox" checked />
+              <span class="toggle-label">Front Door</span>
+            </label>
+            <label class="toggle-item">
+              <input id="chk-ordering-tablet" type="checkbox" checked />
+              <span class="toggle-label">Ordering Tablet</span>
+            </label>
+            <label class="toggle-item">
+              <input id="chk-shelf-coils" type="checkbox" checked />
+              <span class="toggle-label">Shelf Coils (M1–M15)</span>
+            </label>
+            <label class="toggle-item">
+              <input id="chk-drop-chute" type="checkbox" checked />
+              <span class="toggle-label">Drop Chute &amp; Push Flap</span>
+            </label>
+            <label class="toggle-item">
+              <input id="chk-ir-sensors" type="checkbox" checked />
+              <span class="toggle-label">IR Break-Beam Sensors</span>
+            </label>
+
+            <div class="elec-group">
+              <label class="toggle-item toggle-master">
+                <input id="chk-elec-all" type="checkbox" checked />
+                <span class="toggle-label">Electronics Bay Modules</span>
+              </label>
+              <div class="sub-toggle-list">
+                <label class="toggle-item sub-item">
+                  <input id="chk-elec-ac" type="checkbox" checked />
+                  <span class="toggle-label">AC Switch / Fuse</span>
+                </label>
+                <label class="toggle-item sub-item">
+                  <input id="chk-elec-psu" type="checkbox" checked />
+                  <span class="toggle-label">12V 10A PSU</span>
+                </label>
+                <label class="toggle-item sub-item">
+                  <input id="chk-elec-buck" type="checkbox" checked />
+                  <span class="toggle-label">LM2596 Buck</span>
+                </label>
+                <label class="toggle-item sub-item">
+                  <input id="chk-elec-esp32" type="checkbox" checked />
+                  <span class="toggle-label">ESP32 Board</span>
+                </label>
+                <label class="toggle-item sub-item">
+                  <input id="chk-elec-mcp" type="checkbox" checked />
+                  <span class="toggle-label">MCP23017 I/O</span>
+                </label>
+                <label class="toggle-item sub-item">
+                  <input id="chk-elec-relay" type="checkbox" checked />
+                  <span class="toggle-label">16-Ch 5V Relay</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <p class="hint-line">Drag to orbit · Pinch / scroll to zoom · Two-finger drag to pan</p>
+      </div>
+    </aside>
+
+    <!-- Compact on-screen Ordering Tablet Keypad modal -->
+    <div
+      id="tablet-modal"
+      class="tablet-modal"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="tablet-modal-title"
+      hidden
+    >
+      <div class="tablet-modal-card">
+        <div class="tablet-modal-header">
+          <div>
+            <h2 id="tablet-modal-title">Cashless Touch Order</h2>
+            <p>Select a slot (M01–M15) to dispense</p>
+          </div>
+          <button id="btn-tablet-close" type="button" class="modal-close-btn" aria-label="Close keypad">&times;</button>
+        </div>
+        <div id="tablet-keypad-grid" class="tablet-keypad-grid" role="group" aria-label="Slots M01 through M15"></div>
+      </div>
+    </div>
+
+    <!-- Loading & error overlay -->
+    <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
+      <div class="loading-card">
+        <div class="spinner" aria-hidden="true"></div>
+        <h2 id="loading-title">Loading 3D Model…</h2>
+        <p id="loading-detail">Fetching vending_machine_v2.glb</p>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
 </html>
